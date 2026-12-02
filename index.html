@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1523">
+  <meta name="description" content="Encode and scan raw 80-byte Generation III Pokémon data as a custom optical pattern.">
+  <title>PokéQR — GBA optical transfer</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./src/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <div>
+          <h1>PokéQR</h1>
+          <p>Generation III optical transfer</p>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Transfer mode">
+        <button type="button" role="tab" id="encoder-tab" aria-selected="true" aria-controls="encoder" data-tab="encoder">Encoder</button>
+        <button type="button" role="tab" id="decoder-tab" aria-selected="false" aria-controls="decoder" data-tab="decoder" tabindex="-1">Decoder</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section id="encoder" role="tabpanel" aria-labelledby="encoder-tab">
+      <div class="page-heading">
+        <h2>Encode Pokémon data</h2>
+        <p>Turn an 80-byte Pokémon record into a pattern you can scan from another device.</p>
+      </div>
+      <div class="workspace encoder-workspace">
+        <section class="panel input-panel" aria-labelledby="input-heading">
+          <div class="panel-heading">
+            <h3 id="input-heading"><label for="input-hex">Pokémon data</label></h3>
+            <output class="pill" id="byte-count" for="input-hex">80 / 80 bytes</output>
+          </div>
+          <p class="muted field-hint" id="input-hint">Paste hexadecimal data with or without spaces.</p>
+          <textarea id="input-hex" rows="7" spellcheck="false" autocapitalize="characters" autocomplete="off" aria-describedby="input-hint input-error"></textarea>
+          <p id="input-error" class="field-error" role="status" hidden></p>
+          <div class="action-row">
+            <button type="button" id="random-data" class="button secondary">Random test data</button>
+            <button type="button" id="clear-data" class="button quiet">Clear</button>
+          </div>
+          <label class="switch-row" for="include-crc">
+            <span><strong>CRC16 integrity check</strong><small>Checks all 80 bytes on the receiving device.</small></span>
+            <input class="switch" type="checkbox" id="include-crc" checked>
+          </label>
+          <button type="button" class="button primary test-button" id="test-pattern">Test pattern in decoder</button>
+        </section>
+
+        <section class="panel screen-panel" aria-labelledby="screen-heading">
+          <div class="panel-heading">
+            <h3 id="screen-heading">GBA screen</h3>
+            <span class="pill neutral" id="screen-dimensions">240 × 160 px</span>
+          </div>
+          <figure class="screen-figure">
+            <div class="screen-stage" id="screen-stage">
+              <div class="screen-bezel">
+                <canvas id="gba-screen" width="240" height="160" aria-label="Simulated Game Boy Advance screen with a PokéQR pattern"></canvas>
+                <p class="screen-placeholder" id="screen-placeholder" hidden>Enter 80 bytes to display a pattern.</p>
+              </div>
+            </div>
+            <figcaption><span id="grid-dimensions">32 × 32 grid</span><span id="screen-caption">4 × 4 px per cell</span></figcaption>
+          </figure>
+          <div class="display-settings">
+            <div class="size-control">
+              <label for="size">Display size <output id="size-value" for="size">200%</output></label>
+              <input type="range" id="size" min="50" max="300" value="200" step="5">
+            </div>
+            <button class="button secondary physical-button" type="button" id="physical-size" aria-pressed="false">61 × 41 mm</button>
+            <div>
+              <label for="brightness">Brightness <output id="brightness-value" for="brightness">100%</output></label>
+              <input type="range" id="brightness" min="20" max="125" value="100" step="1">
+            </div>
+            <div>
+              <label for="contrast">Contrast <output id="contrast-value" for="contrast">100%</output></label>
+              <input type="range" id="contrast" min="15" max="100" value="100" step="1">
+            </div>
+            <p class="muted physical-note" id="physical-note" hidden>Physical size is approximate and depends on your screen and browser zoom.</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="decoder" role="tabpanel" aria-labelledby="decoder-tab" hidden>
+      <div class="page-heading">
+        <h2>Scan a PokéQR pattern</h2>
+        <p>Keep all four markers in view. Camera frames and photos stay on this device.</p>
+      </div>
+      <div class="workspace decoder-workspace">
+        <section class="panel capture-panel" aria-labelledby="capture-heading">
+          <div class="panel-heading">
+            <h3 id="capture-heading">Scan preview</h3>
+            <span id="source-label" class="pill neutral">Ready</span>
+          </div>
+          <div id="scan-stage" class="scan-stage" data-view="empty">
+            <video id="camera-video" autoplay playsinline muted></video>
+            <canvas id="scan-still" aria-label="Captured pattern image"></canvas>
+            <canvas id="marker-overlay" aria-hidden="true"></canvas>
+            <div class="viewfinder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="scan-placeholder" id="scan-placeholder">
+              <span class="camera-icon" aria-hidden="true"></span>
+              <strong>Ready to scan</strong>
+              <span class="muted">Start your camera or choose a photo.</span>
+            </div>
+          </div>
+          <p id="scan-status" class="scan-status" role="status">Waiting for a pattern.</p>
+          <div class="action-row scan-actions">
+            <button class="button primary" type="button" id="camera-button">Start rear camera</button>
+            <button class="button secondary" type="button" id="upload-button">Choose photo</button>
+            <input type="file" id="image-input" accept="image/*" hidden>
+          </div>
+        </section>
+
+        <section class="panel results-panel" aria-labelledby="results-heading">
+          <div class="panel-heading">
+            <h3 id="results-heading">Verification</h3>
+            <span id="verification-label" class="pill neutral">Waiting for scan</span>
+          </div>
+          <dl class="metrics">
+            <div><dt>Accuracy</dt><dd id="accuracy">—</dd></div>
+            <div><dt>Matching bytes</dt><dd id="matching-bytes">— / 80</dd></div>
+            <div><dt>Matching bits</dt><dd id="matching-bits">— / 640</dd></div>
+            <div><dt>Alignment markers</dt><dd id="marker-count">0 / 4</dd></div>
+            <div><dt>CRC16</dt><dd id="crc-status">—</dd></div>
+          </dl>
+          <details class="comparison" id="comparison">
+            <summary>Compare with original hex</summary>
+            <label for="reference-hex" class="muted" id="reference-hint">Paste the original 80 bytes from the sending device.</label>
+            <textarea id="reference-hex" rows="5" spellcheck="false" autocapitalize="characters" autocomplete="off" aria-describedby="reference-hint reference-error"></textarea>
+            <p class="field-error" role="status" id="reference-error" hidden></p>
+            <button type="button" class="button secondary" id="use-encoder">Use encoder data</button>
+          </details>
+          <div class="output-field">
+            <label for="recovered-hex">Recovered hexadecimal</label>
+            <textarea id="recovered-hex" rows="5" readonly spellcheck="false" placeholder="Recovered bytes will appear here."></textarea>
+          </div>
+          <button type="button" class="button primary copy-button" id="copy-button" disabled>Copy recovered hex</button>
+          <p id="copy-status" class="muted copy-status" role="status" hidden></p>
+        </section>
+      </div>
+
+      <section class="panel diagnostics" id="diagnostics" aria-labelledby="diagnostics-heading" hidden>
+        <div class="panel-heading"><h3 id="diagnostics-heading">Scan diagnostics</h3></div>
+        <div class="diagnostic-grid">
+          <figure>
+            <div class="diagnostic-image"><canvas id="corrected-image" aria-label="Perspective-corrected camera image"></canvas></div>
+            <figcaption>Perspective-corrected image</figcaption>
+          </figure>
+          <figure>
+            <div class="diagnostic-image"><canvas id="decoded-grid" aria-label="Reconstructed black-and-white grid"></canvas></div>
+            <figcaption><span>Reconstructed grid</span><span id="difference-legend" class="difference-legend" hidden>Bit mismatch</span></figcaption>
+          </figure>
+        </div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
